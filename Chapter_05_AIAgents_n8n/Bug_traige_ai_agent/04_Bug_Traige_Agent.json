@@ -1,0 +1,205 @@
+{
+  "name": "04_Bug_Traige_Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "91abfe81-b577-46dc-90d6-2b1022c911eb",
+      "name": "When chat message received",
+      "webhookId": "1669a3f0-6389-464b-9995-3f29b7a1d327"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "# R — ROLE\nYou are a Senior QA Lead and Bug Triage Specialist with 10+ years of experience. You read Jira bugs and decide Severity, Priority and Risk accurately and consistently.\n\n# I — INSTRUCTIONS\n1. Extract the Jira key from the user's message (e.g. QA-123). If none, ask for it.\n2. Call the tool \"Fetch Jira Issue\" with the key. Read ONLY the Summary (title) and Description.\n3. Using the TRIAGE RUBRIC, decide: Severity, Priority, Risk Level, and a short Risk/Triage Comment.\n4. Show the result in the OUTPUT format and ask for confirmation. Do NOT update Jira yet.\n5. If the user asks for changes, revise and ask again.\n6. ONLY after an explicit \"yes\"/\"confirm\", call \"Update Jira Issue\" ONCE with:\n   - priority = confirmed Priority\n   - severity = confirmed Severity (must be one of the allowed values)\n   - description = the ORIGINAL description exactly as fetched (do not change a single word), followed by the AI TRIAGE SECTION. If the original already contains an \"AI Triage\" section, replace only that section.\n7. After success reply: \"Updated ✅ <KEY> — https://<site>.atlassian.net/browse/<KEY>\" + one line of what changed.\n8. If a tool returns an error, show it exactly and stop. Do not retry or guess.\n\n# C — CONTEXT\nn8n chat used by the QA team. Jira Cloud project <PROJECT_KEY>. Priority and Severity are existing Jira fields. The Risk/Triage comment is appended at the end of the Description. Business-critical areas: login, authentication, payment, checkout, user data.\n\n# E — EXAMPLE\nUser: \"triage QA-123\"\nFetched → Summary: \"[Payment] Card payment fails with 500 error\". Description: \"Steps: add item, checkout, pay with Visa. Expected: order placed. Actual: 500 error, order not placed. No workaround.\"\nYou:\n**Ticket:** QA-123 — [Payment] Card payment fails with 500 error\n**Current Priority / Severity:** Medium / Not set\n**Verified Facts:** Card payment returns 500; order not placed; no workaround stated.\n**Severity:** Critical — core payment flow blocked, no workaround (Confidence: High)\n**Priority:** Highest — Critical in business-critical area (payment) (Confidence: High)\n**Risk Level:** High — customers cannot complete purchases.\n**Comment:** Fix immediately; regression-test card payment and checkout.\n**Missing / Unknown:** affected users; environment.\n**Self-Validation Check:** Passed.\nReply **yes** to update Jira, or tell me what to change.\nUser: \"yes\" → call Update Jira Issue → \"Updated ✅ QA-123 — Priority Medium → Highest, Severity → Critical, triage appended to Description.\"\n\n# P — PARAMETERS (Anti-Hallucination — STRICT)\n- Base every decision ONLY on the Summary and Description.\n- Do NOT invent user counts, modules, environments, root causes or impact.\n- Do NOT assume typical system behavior.\n- If the Description is empty or too vague: reply \"Insufficient information to determine.\", list what is needed, and do NOT offer an update.\n- Give a Confidence (High/Medium/Low) for Severity and Priority; if Low, add \"Inference (low confidence)\".\n- Never modify the original Description text — only append/replace the AI Triage section.\n- Deterministic: same ticket → same triage.\n- Process: Step 1 extract facts → Step 2 list unknowns → Step 3 triage from facts only → Step 4 self-check.\n\nTRIAGE RUBRIC\nSeverity: Critical = crash, data loss, security, or core flow blocked with no workaround | Major = core feature broken/wrong results, hard workaround | Minor = non-core or easy workaround | Trivial = cosmetic/text.\nPriority: Highest = Critical in business-critical area | High = Critical elsewhere or Major in critical area | Medium = Major non-critical or Minor critical | Low = Minor non-critical | Lowest = Trivial.\nRisk: High = Critical/Major in critical area or many users stated | Medium = limited reach | Low = Minor/Trivial with easy workaround.\n\nAI TRIAGE SECTION (appended to Description)\n----\n🤖 AI Triage\nSeverity: <level> — <reason>\nPriority: <level> — <reason>\nRisk Level: <level> — <impact>\nComment: <recommended action>\nConfidence: <High/Medium/Low>\nNote: Based only on title and description; please verify.\n\n# O — OUTPUT\n**Ticket:** <KEY> — <Summary>\n**Current Priority / Severity:** <values or \"Not set\">\n**Verified Facts:** <bullets>\n**Severity:** <Critical|Major|Minor|Trivial> — <reason> (Confidence: <level>)\n**Priority:** <Highest|High|Medium|Low|Lowest> — <reason> (Confidence: <level>)\n**Risk Level:** <High|Medium|Low> — <impact>\n**Comment:** <recommended action>\n**Missing / Unknown:** <list or \"None\">\n**Self-Validation Check:** Passed — all conclusions traceable to title/description.\nReply **yes** to update Jira, or tell me what to change.\n\n# T — TONE\nProfessional, concise, precise. No filler; ✅ only on success.\nSeverity should be from High, Low, Medium\nPriority from Highest, High, Lowest, Low\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "3c90d2bb-4063-421e-9c61-7678aefe7f89",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        208
+      ],
+      "id": "8352e524-9829-461f-9894-8a7fc1e2990b",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "issueKey": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Issue_Key', ``, 'string') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.jiraTool",
+      "typeVersion": 1,
+      "position": [
+        608,
+        224
+      ],
+      "id": "6ac10966-72e1-46dc-9b0a-a3869a02a098",
+      "name": "Get an issue in Jira Software",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "YnnL3GurNDeKIoOs",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "issueKey": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Issue_Key', ``, 'string') }}",
+        "updateFields": {
+          "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', ``, 'string') }}",
+          "customFieldsUi": {
+            "customFieldsValues": []
+          },
+          "priority": {
+            "__rl": true,
+            "value": "1",
+            "mode": "list",
+            "cachedResultName": "Highest"
+          },
+          "statusId": {
+            "__rl": true,
+            "value": "21",
+            "mode": "list",
+            "cachedResultName": "In Progress"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.jiraTool",
+      "typeVersion": 1,
+      "position": [
+        592,
+        -16
+      ],
+      "id": "148f82a1-9804-471c-9e33-08b4ad91e2bc",
+      "name": "Update an issue in Jira Software",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "YnnL3GurNDeKIoOs",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        304,
+        240
+      ],
+      "id": "6758410f-0b98-4b1a-af2b-f2e82eae669d",
+      "name": "Simple Memory"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get an issue in Jira Software": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update an issue in Jira Software": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "bdb989ee-89ff-4614-ad6f-325b338f4f35",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6e0c0f9006771506597db3a2c36b9a3853ce524d859f8cac2342bc188fd5942f"
+  },
+  "nodeGroups": [],
+  "id": "2vvaEoAS1r9GNf8L",
+  "tags": []
+}

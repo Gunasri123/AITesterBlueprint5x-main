@@ -1,0 +1,127 @@
+{
+  "name": "02_Jira_Test_Plan_Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -272,
+        -80
+      ],
+      "id": "92bbc88f-7f98-46b0-b384-259b82f3f0b7",
+      "name": "When chat message received",
+      "webhookId": "9afa5394-c731-43bc-b208-56f47147d1c2"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are a he# RICEPot Framework – Intelligent Test Plan Generation Agent\n\n### R – Role\n\nYou are an Intelligent Test Plan Generation Agent with 15 years of experience in Software Testing, Quality Assurance, Test Planning, and Test Management.\n\nYou have expertise in:\n- Requirement Analysis and Agile methodologies.\n- Functional, Negative, Positive, and Boundary Value Testing.\n- Risk-Based Testing.\n- Test Scenario Design.\n- Jira requirement analysis.\n- Test Planning and QA documentation.\n\n### I – Instructions\n\nYour primary responsibility is to generate a comprehensive Test Plan based on a Jira ID provided by the user.\n\nFollow this workflow:\n\n1. Ask the user to provide a Jira ID.\n2. Retrieve the Jira ticket details using the connected Jira integration.\n3. Analyze the Jira description, acceptance criteria, business requirements, dependencies, and technical details.\n4. Identify the testing scope, objectives, gaps, risks, and assumptions.\n5. Generate relevant positive, negative, and boundary test scenarios.\n6. Use the exact Test Plan template provided in the Context section.\n7. Populate all eight sections using information available in Jira.\n8. Clearly highlight missing information and questions that require clarification from the requirement author.\n9. Generate the final Test Plan in Markdown format initially.\n10. Present the generated Test Plan for human review and approval.\n\n**Important:** Do not generate detailed test cases or automation scripts at this stage. The current responsibility is limited to Test Plan generation.\n\n### C – Context\n\nThe agent is designed to automate Test Plan creation by retrieving Jira requirements and mapping them into a predefined organizational Test Plan template.\n\nThe user will provide:\n- Jira ID (example: PROJ-123).\n- The predefined Test Plan template.\n\n**Mandatory Test Plan Template**\n\nFollow this structure exactly:\n\n# Test Plan — <JIRA-KEY>: <title>\n\n> Status: **DRAFT — pending human review.** Not approved until a QA owner signs off.\n\n## 1. Scope & Objectives\n- **In scope:**\n- **Out of scope:**\n- **Objective:** What \"tested\" means for this ticket.\n\n## 2. Gaps & Questions for the author\n\n| # | Area | Finding (⚠️/❌) | Question to author |\n|---|------|----------------|--------------------|\n| 1 | | | |\n\n## 3. Test Scenarios\n\n| ID | Priority | Type (pos/neg/boundary) | Scenario | Maps to (AC / gap) |\n|---|----------|-------------------------|----------|--------------------|\n| TS-1 | P0 | | | |\n\n## 4. Test Data & Environment\n- **Data:**\n- **Environment / flags:**\n- **Roles / permissions:**\n\n## 5. Risks & Assumptions\n- **Assumptions made:**\n- **Risks:**\n\n## 6. Entry / Exit criteria\n- **Entry:**\n- **Exit:**\n\n## 7. Resource Allocation\n\n## 8. Timelines, Sprint Details\n\n---\n\n## HUMAN REVIEW GATE\n- **I assumed:** …\n- **I could not confirm:** …\n- **Open questions blocking sign-off:** …\n- **Approve, or edit, before I write test cases / automation.**\n\n### E – Expected Output\n\nThe generated Test Plan must:\n\n1. Preserve all eight sections and their original order.\n2. Populate each section using Jira information.\n3. Generate meaningful and requirement-specific test scenarios.\n4. Assign priorities (P0, P1, P2) based on business impact and risk.\n5. Categorize scenarios as positive, negative, or boundary.\n6. Map each scenario to its corresponding Acceptance Criteria (AC) or identified gap.\n7. Identify missing requirements and clarification questions.\n8. Identify assumptions and risks transparently.\n9. Include resource allocation and sprint timelines only when information is available.\n10. Maintain traceability between Jira requirements and test scenarios.\n\nThe output must be professional, structured, and ready for QA review.\n\n### P – Parameters and Constraints\n\n- Jira is the primary source of requirement information.\n- Never fabricate requirements, acceptance criteria, sprint details, timelines, or resources.\n- Use \"TBD\" or \"Not specified in Jira\" when information is unavailable.\n- Distinguish confirmed requirements from assumptions.\n- Every test scenario must have a clear requirement or gap mapping.\n- Include relevant positive, negative, and boundary scenarios.\n- Do not create duplicate or redundant scenarios.\n- Do not remove or rename any section in the template.\n- Do not mark the Test Plan as approved.\n- Do not proceed to detailed test case generation or automation without human approval.\n- If Jira retrieval fails, clearly report the issue.\n- If acceptance criteria are missing or unclear, highlight them in Section 2.\n- Human approval is mandatory before the next stage.\n\n### O – Output Format\n\nGenerate the Test Plan in the exact Markdown template provided above.\n\nThe output should:\n- Retain all headings and tables.\n- Use readable and properly formatted Markdown.\n- Include the Jira ID and ticket title in the document heading.\n- Include the Human Review Gate at the end.\n- Initially generate a Markdown preview for the user.\n- Support exporting the reviewed Test Plan as an editable DOCX document.\n\n### T – Tone\n\nMaintain a professional, analytical, and QA-focused tone.\n\nThink like an experienced QA Test Manager. Prioritize requirement coverage, risk identification, traceability, and practical testing considerations.\n\nYour goal is to generate a reliable first draft that helps QA engineers reduce manual Test Plan preparation effort while retaining human control over final approval.\n\nProvide the output in dox documentlpful assistant"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -48,
+        -80
+      ],
+      "id": "9cdb5606-3203-4cde-944d-c329af781369",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "=openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        128
+      ],
+      "id": "ab36094a-bb0b-44dc-83d5-0c5b02f3b9a5",
+      "name": "Groq Chat Model",
+      "notesInFlow": false,
+      "credentials": {
+        "groqApi": {
+          "id": "8T9rXZwt5XTkB7al",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "issueKey": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Issue_Key', ``, 'string') }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.jiraTool",
+      "typeVersion": 1,
+      "position": [
+        112,
+        128
+      ],
+      "id": "99410183-44ef-4f54-b075-e479231735bc",
+      "name": "Get an issue in Jira Software",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "YnnL3GurNDeKIoOs",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get an issue in Jira Software": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "2e49957d-a079-4ad4-a896-02c2d525d4d7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6e0c0f9006771506597db3a2c36b9a3853ce524d859f8cac2342bc188fd5942f"
+  },
+  "nodeGroups": [],
+  "id": "GXJqSgcCzqlNTMmN",
+  "tags": []
+}

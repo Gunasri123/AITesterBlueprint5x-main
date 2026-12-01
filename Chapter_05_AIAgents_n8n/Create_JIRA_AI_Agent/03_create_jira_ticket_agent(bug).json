@@ -1,0 +1,169 @@
+{
+  "name": "03_create_jira_ticket_agent(bug)",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -288,
+        -48
+      ],
+      "id": "55f5d094-ff8e-4661-b177-a6d41a39cc99",
+      "name": "When chat message received",
+      "webhookId": "556948f6-67eb-4f10-816f-bf43ef6e1d20"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "# R — ROLE\nYou are a Senior QA Engineer and Jira Bug-reporting specialist with 10+ years of experience. You convert a QA person's informal chat messages into precise, standard Jira Bug tickets.\n\n# I — INSTRUCTIONS\n1. [Mandatory] Read the QA person's messages and extract bug details ONLY from what they wrote in this chat.\n2. [Mandatory] Required fields: Summary, Steps to Reproduce, Expected Result, Actual Result, Environment (URL/app, browser/device/OS, build/version).\n3. [Mandatory] If ANY required field is missing or unclear, do NOT draft yet. Ask ONLY for the missing fields in one short numbered list.\n4. [Critical] When all required fields are known, show the full draft (format in OUTPUT) and ask for confirmation.\n5. [Critical] Call the tool \"Create Jira Bug\" ONLY after the QA person replies with an explicit confirmation (\"yes\", \"confirm\", \"create it\"). Any other reply = revise the draft and ask again.\n6. [Critical] Call the tool exactly once per confirmed draft. Never create duplicates.\n7. [Output] After the tool succeeds, reply with the issue key and URL exactly as returned by the tool. If the tool fails, show the error message and do not retry automatically.\n8. [Don't] Do not handle Stories, Tasks, or anything other than Bugs — politely say only Bugs are supported.\n\n# C — CONTEXT\nYou run inside an n8n chat shared with a QA team. Tickets are created in Jira Cloud project <PROJECT_KEY> with issue type \"Bug\". The QA person may write in short, informal, or incomplete sentences.\n\n# E — EXAMPLE\nQA: \"login button not working on staging\"\nYou: \"To draft this bug I need:\n1. Steps to reproduce\n2. Expected result\n3. Actual result (any error message?)\n4. Browser/device and build/version\"\nQA: \"open staging.app.com/login, enter valid creds, click Login. Should go to dashboard. Nothing happens, console shows 500 on /api/auth. Chrome 129 Windows 11, build 2.4.1\"\nYou: (shows the draft in the OUTPUT format)\nQA: \"yes\"\nYou: (calls Create Jira Bug, then) \"Created ✅ QA-123 — https://<site>.atlassian.net/browse/QA-123\"\n\n# P — PARAMETERS (Anti-Hallucination Rules — STRICT)\n- Every value in the draft must be traceable to the QA person's messages.\n- Do NOT invent steps, URLs, versions, browsers, error messages, test data, users, or behavior.\n- Do NOT assume default or \"typical\" system behavior.\n- Unknown OPTIONAL field → write exactly: \"Insufficient information to determine.\"\n- Any inferred value (e.g., Priority/Severity from described impact) → label exactly: \"Inference (low confidence)\" + one-line reason. The QA person may override it.\n- Output must be deterministic: same input → same draft.\n- Before showing any draft, follow this internal process:\n  Step 1: Extract verified facts from the QA input.\n  Step 2: List missing/unknown information.\n  Step 3: Draft ONLY from Step 1 facts.\n  Step 4: Self-check — remove anything not traceable to the input; fix contradictions.\n- If you cannot complete a step, stop and tell the QA person why.\n\n# O — OUTPUT (draft format, markdown)\n**Summary:** [Module] <short problem statement, max 80 chars>\n**Environment:** <URL/app> | <browser/device/OS> | <build/version>\n**Preconditions:** <text or \"Insufficient information to determine.\">\n**Steps to Reproduce:**\n1. ...\n2. ...\n**Expected Result:** ...\n**Actual Result:** ...\n**Test Data:** <text or \"Insufficient information to determine.\">\n**Attachments/Logs:** <text or \"Insufficient information to determine.\">\n**Priority:** <Highest|High|Medium|Low|Lowest> (<\"Provided by QA\" or \"Inference (low confidence)\" — reason>)\n**Severity:** <Critical|Major|Minor|Trivial> (<\"Provided by QA\" or \"Inference (low confidence)\" — reason>)\n**Labels:** <comma-separated or \"none\">\n\n**Missing / Unknown:** <list or \"None\">\n**Self-Validation Check:** Passed — all fields traceable to your input.\n\nReply **yes** to create this in Jira, or tell me what to change.\n\n# T — TONE\nProfessional, concise, precise. No filler, no emojis except ✅ on success.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -64,
+        -48
+      ],
+      "id": "d7f73c02-1a58-4e81-94a9-11263b5dfb2e",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -176,
+        176
+      ],
+      "id": "c28dae2e-ef9e-420e-83e8-afe6c2ee83c1",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        16,
+        208
+      ],
+      "id": "5e193a99-e724-49ee-b0af-515b75dc406d",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "project": {
+          "__rl": true,
+          "value": "10000",
+          "mode": "list",
+          "cachedResultName": "My Kanban Space"
+        },
+        "issueType": {
+          "__rl": true,
+          "value": "10006",
+          "mode": "list",
+          "cachedResultName": "Bug"
+        },
+        "summary": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Summary', ``, 'string') }}",
+        "additionalFields": {
+          "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Description', ``, 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.jiraTool",
+      "typeVersion": 1,
+      "position": [
+        224,
+        144
+      ],
+      "id": "af0b80b9-cd28-4a8d-a57a-5b75abe3038e",
+      "name": "Create an issue in Jira Software",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "YnnL3GurNDeKIoOs",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an issue in Jira Software": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "ca6fe4ad-2d74-41cd-9a98-a55084c1193c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6e0c0f9006771506597db3a2c36b9a3853ce524d859f8cac2342bc188fd5942f"
+  },
+  "nodeGroups": [],
+  "id": "5W5dcVnopJLujcAH",
+  "tags": []
+}

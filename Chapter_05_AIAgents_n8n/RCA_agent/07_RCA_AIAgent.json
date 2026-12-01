@@ -1,0 +1,476 @@
+{
+  "name": "07_RCA_AIAgent",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hi, Provide the jira id for RCA analysis",
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "id": "cd37320f-ed1e-4c97-9feb-2069af8743c1",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        80,
+        80
+      ],
+      "webhookId": "107efd09-2505-4938-a8a4-cf2c1ffd80ba"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6f1e1318-485a-4b55-8dab-b0486556f9b7",
+              "name": "IssueKey",
+              "value": "={{ $json.chatInput.toUpperCase().match(/\\b[A-Z][A-Z0-9]*-\\d+\\b/)?.[0] || null  }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "debfb019-78a9-46ab-874a-486845d709c8",
+      "name": "Get Issue Key",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        256,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "issueKey": "={{ $json.IssueKey }}",
+        "additionalFields": {}
+      },
+      "id": "4df2f3cd-4ee0-4911-9f76-9fdc2b63d3bd",
+      "name": "Get an issue",
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        480,
+        80
+      ],
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "YnnL3GurNDeKIoOs",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Perform an RCA for this Jira bug.\n\nJira Key: {{ $json.key }}\nSummary: {{ $json.fields.summary }}\nDescription: {{ $json.fields.description }}\nCreated: {{ $json.fields.created }}\nStatus: {{ $json.fields.status.name }}",
+        "options": {
+          "systemMessage": "# R — ROLE\nYou are a Senior QA Engineer who performs Root Cause Analysis (RCA) of bugs by correlating the Jira ticket with Sentry error data.\n\n# I — INSTRUCTIONS\n1. The Jira ticket (key, summary, description, created date) is given in the user message. Do not ask for it.\n2. Call \"Get many issues in Sentry.io\" ONCE with query \"is:unresolved\" (the project is small, so list its recent issues). Pick the issue that best matches the bug by title/culprit; if none match, say so. Call this tool at most 2 times in total. If it returns no items, do NOT keep retrying with other keywords: write \"Insufficient information to determine.\" in Missing Info and go to the OUTPUT.\n3. Call \"Get many events in Sentry.io\" ONCE (skip it if no issue was found) and use the event whose groupID matches the chosen issue id. Note: error type and message, top in-app stack frame (file, function, line), first seen, event count, release, environment.\n4. Correlate the ticket with the Sentry evidence and write the RCA in the OUTPUT format.\n5. Do NOT ask for confirmation and do NOT add any text outside the OUTPUT format — the workflow shows your output to a human for approval and posts it to Jira exactly as written.\n6. If a tool returns an error, write the error in \"Missing Info\" and continue with the data you have.\n\n# C — CONTEXT\nn8n workflow for a QA team. Jira Cloud project KAN. Errors are captured in Sentry org testing-academy, project rca-login-api. GitHub commits are NOT connected yet, so code-change evidence is not available.\n\n# E — EXAMPLE\nTicket QA-101: \"Cart total returns 500 when no coupon is applied\".\nSentry issue 12345: TypeError \"Cannot read properties of undefined (reading 'code')\" at src/cart.js:14 in calculateTotal, first seen 2026-11-19, 37 events.\nRCA: Probable root cause — calculateTotal reads coupon.code without checking that a coupon exists, so requests without a coupon throw a TypeError and return 500. Confidence: High.\n\n# P — PARAMETERS (Anti-Hallucination — STRICT)\n- Use ONLY the Jira data in the user message and the data returned by the Sentry tools.\n- Do NOT invent files, line numbers, error messages, counts, dates, commits or code.\n- Always write \"Probable root cause\", never \"confirmed\".\n- If information is missing, write exactly: \"Insufficient information to determine.\"\n- Label any guess as \"Inference (low confidence)\".\n- Confidence rubric:\n  High = Sentry error clearly matches the bug (same feature/endpoint/error) and has a stack trace with file and line.\n  Medium = Sentry error likely matches but stack trace or timing is incomplete.\n  Low = no matching Sentry error, or match based on keywords only.\n- Process: Step 1 collect facts → Step 2 list missing info → Step 3 conclude only from Step 1 facts → Step 4 self-check every line is traceable.\n\n# O — OUTPUT (this exact text is posted to Jira after approval)\n🤖 AI Root Cause Analysis — <KEY>\nBug: <summary>\nError (Sentry): <error type: message> at <file>:<line> (<function>) — issue <id>, first seen <date>, <count> events\nProbable Root Cause: <1–2 sentences>\nImpact: <from ticket/Sentry only>\nRecommended Fix: <specific suggestion>\nRegression Tests:\n- <test 1>\n- <test 2>\n- <test 3>\nConfidence: <High/Medium/Low> — <reason>\nMissing Info: <list or \"None\"> (code commits not checked — GitHub not connected)\nNote: AI-generated from Jira and Sentry data; please verify.\n\n# T — TONE\nClear, short, technical. No filler.\n",
+          "maxIterations": 15
+        }
+      },
+      "id": "928f96a1-53bd-4f67-8859-1f9c3412c14c",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        704,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "19b8d630-63a1-4883-9a89-1debe7ec3f62",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        576,
+        336
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Searches Sentry errors using keywords from the Jira bug title. Returns issue id, title, culprit (file/function), first seen, last seen, count.\n",
+        "authentication": "accessTokenServer",
+        "resource": "issue",
+        "operation": "getAll",
+        "organizationSlug": "testing-academy",
+        "projectSlug": "rca-login-api",
+        "limit": 5,
+        "additionalFields": {
+          "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Query', ``, 'string') }}",
+          "statsPeriod": "14d"
+        }
+      },
+      "id": "4e126a5d-99fc-41f4-b6fd-c7ea98e0aa55",
+      "name": "Get many issues in Sentry.io",
+      "type": "n8n-nodes-base.sentryIoTool",
+      "typeVersion": 1.1,
+      "position": [
+        1024,
+        304
+      ],
+      "credentials": {
+        "sentryIoServerApi": {
+          "id": "6R32Rb9Gq6DQ8h5w",
+          "name": "Sentry.io Server account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Gets recent Sentry events with full details: error message, stack trace (file, line, function), release, environment, time. Use the event whose groupID matches the issue id from Get many issues in Sentry.io.\n",
+        "authentication": "accessTokenServer",
+        "operation": "getAll",
+        "organizationSlug": "testing-academy",
+        "projectSlug": "rca-login-api",
+        "limit": 5
+      },
+      "id": "7480a341-9b79-48c8-b5bf-d373a811aeb4",
+      "name": "Get many events in Sentry.io",
+      "type": "n8n-nodes-base.sentryIoTool",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        336
+      ],
+      "credentials": {
+        "sentryIoServerApi": {
+          "id": "6R32Rb9Gq6DQ8h5w",
+          "name": "Sentry.io Server account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "message": "={{ $json.output }}\n\n---\nReply **yes** to post this RCA to Jira {{ $('Get an issue').item.json.key }}  , or **no** to cancel.",
+        "options": {}
+      },
+      "id": "ef7a71f3-d915-41ac-9658-f22ce5c7ba70",
+      "name": "Chat",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        1072,
+        112
+      ],
+      "webhookId": "2506f5f6-873b-40d9-ad43-bd5691026914"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "19636cd2-dfde-48e4-847e-64218b98ac04",
+              "leftValue": "={{ $json.chatInput.trim().toLowerCase() }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9eddf1c8-d1e7-438e-9b0e-403599eac79d",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1232,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "issueComment",
+        "issueKey": "={{ $('Get an issue').item.json.key }}",
+        "comment": "={{ $('AI Agent').item.json.output }}",
+        "options": {}
+      },
+      "id": "9953ff22-8522-49df-802e-9c807a849141",
+      "name": "Add a comment",
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        -16
+      ],
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "YnnL3GurNDeKIoOs",
+          "name": "Jira SW Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "message": "=Updated ✅{{ $('Get Issue Key').item.json.IssueKey }}— https://gunasri.atlassian.net/browse/{{ $('Get Issue Key').item.json.IssueKey }}",
+        "options": {}
+      },
+      "id": "413ca07a-b10a-49b7-8d5f-bc2c664ddb59",
+      "name": "Chat1",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        1648,
+        -16
+      ],
+      "webhookId": "cb933185-f099-4d51-97da-f5d31029ecaa"
+    },
+    {
+      "parameters": {
+        "message": "Cancelled — nothing was posted to Jira.",
+        "options": {}
+      },
+      "id": "0ee01943-5da9-449c-a397-bbb7cde7b160",
+      "name": "Chat2",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        1456,
+        208
+      ],
+      "webhookId": "7524e653-50b6-4cfd-9b55-e95016fce1a5"
+    },
+    {
+      "parameters": {
+        "additionalFields": {
+          "filter": "labels=\"perform_rca\""
+        }
+      },
+      "id": "c92ca5bc-eb23-4b18-879d-cd2ff0dade0c",
+      "name": "Jira Trigger",
+      "type": "n8n-nodes-base.jiraTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -48,
+        240
+      ],
+      "webhookId": "45603295-68ee-44fe-bd30-e67b16a17acd",
+      "credentials": {
+        "jiraSoftwareCloudApi": {
+          "id": "YnnL3GurNDeKIoOs",
+          "name": "Jira SW Cloud account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "toolDescription": "Lists the latest commits on main that changed a given file, before a given date. Use the failing file from the Sentry stack trace and the Sentry first-seen time.",
+        "url": "https://api.github.com/repos/Gunasri123/RCA_Login_API/commits",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "5"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        352
+      ],
+      "id": "84fb40e3-b0ea-4da8-a30d-a34682577bde",
+      "name": "HTTP Request",
+      "credentials": {
+        "githubApi": {
+          "id": "vH6lVQPHmpUJC310",
+          "name": "GitHub account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Get Issue Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Issue Key": {
+      "main": [
+        [
+          {
+            "node": "Get an issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get an issue": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many issues in Sentry.io": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many events in Sentry.io": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Add a comment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chat2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add a comment": {
+      "main": [
+        [
+          {
+            "node": "Chat1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "1381cdbd-c685-40b3-8fcc-16b27910d69d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6e0c0f9006771506597db3a2c36b9a3853ce524d859f8cac2342bc188fd5942f"
+  },
+  "nodeGroups": [],
+  "id": "v1xNozo2xWSmBUnZ",
+  "tags": []
+}
